@@ -482,7 +482,7 @@ function openZoneAlertModal(){
         <textarea class="input" id="za-message" rows="3" maxlength="${ZONE_ALERT_MAX_LEN}" placeholder="Ex. Fortes pluies annoncées ce soir — évitez les sous-sols et déplacements non essentiels."></textarea>
         <div class="hint" style="margin-top:4px;display:flex;justify-content:space-between"><span id="za-recipients"></span><span id="za-count">0/${ZONE_ALERT_MAX_LEN}</span></div>
       </div>
-      <div class="duress-banner"><svg class="icon icon-sm"><use href="#i-broadcast"/></svg><span>Diffusion en une seule fois à toute la zone, sans file d'envoi individuelle ni accusé de réception par résident — au prix, comme pour un vrai Cell Broadcast, de ne pas savoir qui a effectivement vu le message.</span></div>
+      <div class="duress-banner"><svg class="icon icon-sm"><use href="#i-broadcast"/></svg><span>Diffusion en une seule fois à toute la zone, sans file d'envoi individuelle ni accusé de réception par résident — à l'image d'un vrai Cell Broadcast, mais transmise ici par notification push (en priorité) puis par SMS de secours, voir le détail du parcours dans l'aperçu après diffusion.</span></div>
     </div>
     <div class="modal-foot"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn btn-primary" id="za-submit"><svg class="icon icon-sm"><use href="#i-broadcast"/></svg>Diffuser</button></div>
   `);
@@ -520,8 +520,9 @@ function openZoneAlertModal(){
 function openZoneAlertPreview(alert){
   const type = ZONE_ALERT_TYPES.find(t=>t.key===alert.type) || ZONE_ALERT_TYPES[0];
   const bannerColor = type.kind==='crit' ? 'var(--crit)' : type.kind==='warn' ? 'var(--warn)' : 'var(--accent-500)';
+  const critical = type.kind === 'crit';
   openModal(`
-    <div class="modal-head"><div><h3>Aperçu — écran résident</h3><p>Ce que chaque résident de la zone verrait apparaître, sans avoir ouvert l'application</p></div>
+    <div class="modal-head"><div><h3>Aperçu — écran résident</h3><p>Ce que chaque résident de la zone verrait apparaître, et par quel chemin</p></div>
       <button class="icon-btn" onclick="closeModal()"><svg class="icon"><use href="#i-x"/></svg></button></div>
     <div class="modal-body">
       <div style="max-width:280px;margin:0 auto;background:#0B0D10;border-radius:22px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.35)">
@@ -531,7 +532,29 @@ function openZoneAlertPreview(alert){
           <div style="font-size:10.5px;opacity:.8;margin-top:8px">Diffusé par Sentinel Sécurité SN · ${escapeHtml(alert.scopeLabel)}</div>
         </div>
       </div>
-      <p class="hint" style="margin-top:16px;text-align:center">Reçu sans connexion data active — diffusion réseau, pas message individuel — et sans nécessiter que l'application soit ouverte, contrairement au reste du suivi Wallu.</p>
+
+      <div style="margin-top:22px;padding-left:4px">
+        <div style="display:flex;gap:12px">
+          <div style="display:flex;flex-direction:column;align-items:center;flex:none">
+            <div style="width:26px;height:26px;border-radius:50%;background:var(--accent-500);color:var(--accent-ink, #fff);display:flex;align-items:center;justify-content:center"><svg class="icon icon-sm"><use href="#i-bell"/></svg></div>
+            <div style="width:1.5px;flex:1;background:var(--border);margin:3px 0"></div>
+          </div>
+          <div style="padding-bottom:18px">
+            <div style="font-size:12.5px;font-weight:800">1 · Notification push ${critical ? '— son fort, plein écran' : ''}</div>
+            <div class="hint" style="margin-top:2px">Immédiate, par Wi-Fi ou données mobiles — ne consomme et ne nécessite aucun crédit SMS.${critical ? ' Alerte « critique/évacuation » : bypass du mode silencieux (Critical Alerts iOS) et écran plein format (Android), pour ne pas pouvoir être ratée.' : ''}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px">
+          <div style="display:flex;flex-direction:column;align-items:center;flex:none">
+            <div style="width:26px;height:26px;border-radius:50%;background:var(--bg-inset);color:var(--text-muted);display:flex;align-items:center;justify-content:center"><svg class="icon icon-sm"><use href="#i-message"/></svg></div>
+          </div>
+          <div>
+            <div style="font-size:12.5px;font-weight:800">2 · SMS de secours</div>
+            <div class="hint" style="margin-top:2px">Envoyé quelques secondes après, pour les résidents sans l'application ou sans Wi-Fi/données à ce moment précis — avec un délai et un coût que le push n'a pas.</div>
+          </div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">Le push passe en premier délibérément : beaucoup de résidents au Sénégal sont connectés au Wi-Fi de leur domicile sans crédit SMS actif — le push les atteint malgré tout, le SMS seul les manquerait. Utile en particulier quand l'alerte part d'un incident chez un voisin (zone réglée sur « Sécurité + résidents proches ») : la vitesse de réception compte autant que la diffusion elle-même.</p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" onclick="closeModal()">Fermer</button></div>
   `);
