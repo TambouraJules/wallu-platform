@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wallu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+</head>
+<body>
+<!-- ============ ICON SPRITE ============ -->
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L18 7"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.5 8.5a5 5 0 000 7"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M5.3 5.3a9.5 9.5 0 000 13.4"/><path d="M18.7 5.3a9.5 9.5 0 010 13.4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><circle cx="12" cy="10" r="2"/><path d="M9 15c0-1.5 1.3-2.5 3-2.5s3 1 3 2.5"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="10" height="18"/><rect x="14" y="8" width="6" height="13"/><path d="M7 7h1M7 11h1M7 15h1M10.5 7h1M10.5 11h1M10.5 15h1M16.5 11h1M16.5 15h1"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M11 20V4M18 20v-7"/><path d="M3 20h18"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.4.7a7.7 7.7 0 00-1.7-1L15 3h-4l-.3 2.8a7.7 7.7 0 00-1.7 1l-2.4-.7-2 3.4L6.6 11a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.4-.7a7.7 7.7 0 001.7 1L11 21h4l.3-2.8a7.7 7.7 0 001.7-1l2.4.7 2-3.4-2-1.5z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2 7 4-14 2 7h6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 11a6 6 0 1112 0c0 4 1.5 5.5 1.5 5.5H4.5S6 15 6 11z"/><path d="M10 19a2 2 0 004 0"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l2 5-2.5 1.5a12 12 0 006 6L16 14l5 2v3a2 2 0 01-2 2C10.5 21 3 13.5 3 6a2 2 0 012-2z"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="8" rx="1.5"/><path d="M21 10.5v3"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-11.5A7 7 0 105 9.5C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4.5-6 7-6s6 2 7 6"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16l1.5-5A2 2 0 017.4 9.5h9.2A2 2 0 0118.5 11L20 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7.5" cy="20" r="1.4"/><circle cx="16.5" cy="20" r="1.4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M5.5 9A7.5 7.5 0 0119 8.5M18.5 15A7.5 7.5 0 015 15.5"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H9l-5 4v-4H4a1 1 0 01-1-1V6a1 1 0 011-1z"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0012 0"/><path d="M12 17v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1110 3.2a6.8 6.8 0 0010 11.3z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="1.6"/><path d="M8 20h8M12 16.5V20"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 00-2 2v12a2 2 0 002 2h3"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4h6v6"/><path d="M20 4l-8 8"/></symbol>
+<symbol id="i-maximize" viewBox="0 0 24 24"><path d="M9 3H4v5"/><path d="M15 3h5v5"/><path d="M9 21H4v-5"/><path d="M15 21h5v-5"/></symbol>
+<symbol id="i-minimize" viewBox="0 0 24 24"><path d="M4 9h5V4"/><path d="M20 9h-5V4"/><path d="M4 15h5v5"/><path d="M20 15h-5v5"/></symbol>
+</defs>
+</svg>
+
+<div class="app" id="app">
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="sidebar">
+  <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="Réduire le menu"><svg class="icon icon-sm"><use href="#i-chevron"/></svg></button>
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#i-shield"/></svg>
+    <div>
+      <div class="brand-word">Wallu</div>
+      <div class="brand-tag">Incident OS</div>
+    </div>
+  </div>
+
+  <nav class="nav scroll-thin" id="nav">
+    <!-- CONTROL WORKSPACE NAV -->
+    <div class="ws-nav ws-control">
+      <div class="nav-section-label">Résidence Almadies</div>
+      <button class="nav-item active" data-view="control:live" title="Vue en direct"><svg class="icon"><use href="#i-radar"/></svg><span class="nav-item-label">Vue en direct</span></button>
+      <button class="nav-item" data-view="control:incidents" title="Incidents"><svg class="icon"><use href="#i-alert"/></svg><span class="nav-item-label">Incidents</span><span class="count" id="nav-count-incidents">0</span></button>
+      <button class="nav-item" data-view="control:agents" title="Agents"><svg class="icon"><use href="#i-agent"/></svg><span class="nav-item-label">Agents</span></button>
+      <button class="nav-item" data-view="control:sites" title="Résidents &amp; sites"><svg class="icon"><use href="#i-building"/></svg><span class="nav-item-label">Résidents &amp; sites</span></button>
+      <button class="nav-item" data-view="control:analytics" title="Analytics"><svg class="icon"><use href="#i-chart"/></svg><span class="nav-item-label">Analytics</span></button>
+      <button class="nav-item" data-view="control:audit" title="Journal d'audit"><svg class="icon"><use href="#i-list"/></svg><span class="nav-item-label">Journal d'audit</span></button>
+      <button class="nav-item" data-view="control:settings" title="Paramètres"><svg class="icon"><use href="#i-gear"/></svg><span class="nav-item-label">Paramètres</span></button>
+    </div>
+    <!-- ADMIN WORKSPACE NAV -->
+    <div class="ws-nav ws-admin" style="display:none">
+      <div class="nav-section-label">Plateforme</div>
+      <button class="nav-item active" data-view="admin:overview" title="Vue d'ensemble"><svg class="icon"><use href="#i-globe"/></svg><span class="nav-item-label">Vue d'ensemble</span></button>
+      <button class="nav-item" data-view="admin:tenants" title="Tenants"><svg class="icon"><use href="#i-layers"/></svg><span class="nav-item-label">Tenants</span></button>
+      <button class="nav-item" data-view="admin:plans" title="Abonnements"><svg class="icon"><use href="#i-card"/></svg><span class="nav-item-label">Abonnements</span></button>
+      <button class="nav-item" data-view="admin:billing" title="Facturation"><svg class="icon"><use href="#i-receipt"/></svg><span class="nav-item-label">Facturation</span></button>
+      <button class="nav-item" data-view="admin:monitoring" title="Monitoring"><svg class="icon"><use href="#i-activity"/></svg><span class="nav-item-label">Monitoring</span></button>
+      <button class="nav-item" data-view="admin:roles" title="Rôles &amp; permissions"><svg class="icon"><use href="#i-lock"/></svg><span class="nav-item-label">Rôles &amp; permissions</span></button>
+      <button class="nav-item" data-view="admin:audit" title="Journal d'audit"><svg class="icon"><use href="#i-list"/></svg><span class="nav-item-label">Journal d'audit</span></button>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="org-card" id="org-card" title="Sentinel Sécurité SN — Plan Business · 7 résidences">
+      <svg class="icon-lg"><use href="#i-shield"/></svg>
+      <div>
+        <div class="name">Sentinel Sécurité SN</div>
+        <div class="plan">Plan Business · 7 résidences</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ============ TOPBAR ============ -->
+<header class="topbar">
+  <button class="menu-btn icon-btn" id="menu-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
+  <div class="ws-switch" id="ws-switch">
+    <button class="active" data-ws="control"><svg class="icon icon-sm"><use href="#i-radar"/></svg><span class="label-text">Control Center</span></button>
+    <button data-ws="admin"><svg class="icon icon-sm"><use href="#i-globe"/></svg><span class="label-text">Platform Admin</span></button>
+  </div>
+  <div class="topbar-search">
+    <svg class="icon icon-sm"><use href="#i-search"/></svg>
+    <input type="text" placeholder="Rechercher un résident, un incident, un agent, un tenant…" id="global-search">
+    <kbd>⌘K</kbd>
+  </div>
+  <div class="topbar-right">
+    <div class="clock tnum" id="clock">--:--:--</div>
+    <button class="btn-zone-alert" id="btn-zone-alert" title="Diffuser une alerte à toute une zone, comme un message d'alerte publique (Cell Broadcast)"><svg class="icon icon-sm"><use href="#i-broadcast"/></svg><span class="label-text">Alerte de zone</span></button>
+    <button class="icon-btn" id="refresh-btn" title="Actualiser"><svg class="icon"><use href="#i-refresh"/></svg></button>
+    <div class="menu-wrap">
+      <button class="icon-btn" id="theme-btn" title="Apparence"><svg class="icon" id="theme-icon"><use href="#i-monitor"/></svg></button>
+      <div class="menu" id="theme-menu">
+        <div class="menu-label">Apparence</div>
+        <button class="menu-item" data-theme-choice="system"><svg class="icon icon-sm"><use href="#i-monitor"/></svg>Système<svg class="icon icon-sm check" style="display:none"><use href="#i-check"/></svg></button>
+        <button class="menu-item" data-theme-choice="light"><svg class="icon icon-sm"><use href="#i-sun"/></svg>Clair<svg class="icon icon-sm check" style="display:none"><use href="#i-check"/></svg></button>
+        <button class="menu-item" data-theme-choice="dark"><svg class="icon icon-sm"><use href="#i-moon"/></svg>Sombre<svg class="icon icon-sm check" style="display:none"><use href="#i-check"/></svg></button>
+      </div>
+    </div>
+    <div class="menu-wrap">
+      <button class="icon-btn" id="bell-btn" title="Notifications"><svg class="icon"><use href="#i-bell"/></svg><span class="badge-dot" id="bell-count" style="display:none">0</span></button>
+      <div class="menu notif-panel" id="notif-panel">
+        <div class="notif-panel-head">
+          <span>Notifications</span>
+          <button class="notif-mark-read" id="notif-mark-read">Tout marquer comme lu</button>
+        </div>
+        <div class="notif-list" id="notif-list"></div>
+      </div>
+    </div>
+    <div class="menu-wrap">
+      <button class="user-chip" id="user-chip-btn">
+        <div class="avatar">AD</div>
+        <div class="who"><div class="name">Aïcha Diop</div><div class="role">Dispatcher · Almadies</div></div>
+      </button>
+      <div class="menu" id="user-menu" style="min-width:220px">
+        <div class="menu-user-head"><div class="n">Aïcha Diop</div><div class="r">Dispatcher · Résidence Almadies</div></div>
+        <div class="menu-divider"></div>
+        <button class="menu-item" data-nav="control:settings"><svg class="icon icon-sm"><use href="#i-gear"/></svg>Paramètres</button>
+        <button class="menu-item" id="menu-logout"><svg class="icon icon-sm"><use href="#i-log-out"/></svg>Se déconnecter</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ MAIN ============ -->
+<main class="main scroll-thin" id="main"></main>
+
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="modal-scrim" id="modal-scrim"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div class="map-popup-scrim" id="map-popup-scrim"></div>
+<div class="map-popup" id="map-popup" role="dialog" aria-modal="true">
+  <div class="map-popup-head">
+    <h3><svg class="icon icon-sm"><use href="#i-radar"/></svg>Carte en direct — vue agrandie</h3>
+    <button class="icon-btn" id="map-popup-close" title="Fermer"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="map-popup-body"><div class="map-wrap" id="live-map-popup"></div></div>
+</div>
+<div class="panel-dock" id="panel-dock"></div>
+<div id="print-area"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<!-- real-street live map (see js/app.js's "MAP RENDERING" section) — falls back
+     automatically to the stylized schematic map if this can't load -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- shared cross-app link (see ../ARCHITECTURE-PROPOSAL.md) — silently inert if missing/blocked -->
+<script src="../shared/wallu-geo.js"></script>
+<script src="../shared/wallu-bus.js"></script>
+<script src="../shared/wallu-directory.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

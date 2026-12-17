@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<title>Wallu — Sécurité résidentielle</title>
+<meta name="description" content="Déclenchez une alerte et suivez l'intervention de votre équipe de sécurité en temps réel.">
+<meta name="theme-color" content="#0E8C88">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wallu">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="icon" href="assets/icons/icon-192.png">
+<script>
+/* Mode données économes : décidé avant tout chargement de ressource externe,
+   pour ne jamais tirer polices web ni tuiles/librairie de carte quand l'utilisateur
+   (ou le réseau détecté) demande le minimum de données possible. */
+(function(){
+  var saved = null;
+  try { saved = localStorage.getItem('wallu-resident-datasaver'); } catch(e){}
+  var conn = navigator.connection || navigator.webkitConnection || navigator.mozConnection;
+  var autoSuggest = !!(conn && (conn.saveData || /2g/.test(conn.effectiveType || '')));
+  var dataSaver = saved !== null ? (saved === '1') : autoSuggest;
+  window.__WALLU_DATASAVER__ = dataSaver;
+  window.__WALLU_DATASAVER_AUTOSUGGEST__ = autoSuggest;
+  document.documentElement.setAttribute('data-datasaver', dataSaver ? '1' : '0');
+  if (!dataSaver){
+    var h = document.head;
+    var pc1 = document.createElement('link'); pc1.rel = 'preconnect'; pc1.href = 'https://fonts.googleapis.com'; h.appendChild(pc1);
+    var pc2 = document.createElement('link'); pc2.rel = 'preconnect'; pc2.href = 'https://fonts.gstatic.com'; pc2.crossOrigin = 'anonymous'; h.appendChild(pc2);
+    var fonts = document.createElement('link'); fonts.rel = 'stylesheet'; fonts.href = 'https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap'; h.appendChild(fonts);
+    var leafletCss = document.createElement('link'); leafletCss.rel = 'stylesheet'; leafletCss.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; h.appendChild(leafletCss);
+  }
+})();
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ ICON SPRITE ============ -->
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><circle cx="12" cy="10" r="2"/><path d="M9 15c0-1.5 1.3-2.5 3-2.5s3 1 3 2.5"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 11a6 6 0 1112 0c0 4 1.5 5.5 1.5 5.5H4.5S6 15 6 11z"/><path d="M10 19a2 2 0 004 0"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l2 5-2.5 1.5a12 12 0 006 6L16 14l5 2v3a2 2 0 01-2 2C10.5 21 3 13.5 3 6a2 2 0 012-2z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-11.5A7 7 0 105 9.5C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4.5-6 7-6s6 2 7 6"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16l1.5-5A2 2 0 017.4 9.5h9.2A2 2 0 0118.5 11L20 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7.5" cy="20" r="1.4"/><circle cx="16.5" cy="20" r="1.4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1110 3.2a6.8 6.8 0 0010 11.3z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="1.6"/><path d="M8 20h8M12 16.5V20"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 00-2 2v12a2 2 0 002 2h3"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h5v-6h2v6h5v-9"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9"/><path d="M3 12V6M3 12h6"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M7.9 10.8l8.2-3.6M7.9 13.2l8.2 3.6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2-2.6 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M12 3a9 9 0 019 9v3"/><path d="M12 3a9 9 0 00-9 9v3"/><path d="M8 20v-3a4 4 0 018 0v2"/><path d="M12 21v-4a2 2 0 114 0v1"/><path d="M8 13a4 4 0 018 0v1"/></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><path d="M12 2v3"/><path d="M5 21v-6a7 7 0 0114 0v6z"/><path d="M4 21h16"/><path d="M12 9v3"/></symbol>
+<symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M5 12.5a13 13 0 0114.5-2.2"/><path d="M8.5 16a8 8 0 017.3-2.1"/><path d="M12 20.5a.8.8 0 100-1.6.8.8 0 000 1.6z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H9l-5 4v-4H4a1 1 0 01-1-1V6a1 1 0 011-1z"/></symbol>
+</defs>
+</svg>
+
+<div class="app-frame" id="app-frame">
+
+  <!-- ============================================================
+       AUTH: PHONE ENTRY
+       ============================================================ -->
+  <section class="screen" id="screen-phone">
+    <div class="auth-wrap">
+      <div class="auth-logo"><svg><use href="#i-shield"/></svg></div>
+      <h1>Bienvenue sur Wallu</h1>
+      <p class="lead">Entrez votre numéro de téléphone pour accéder à la sécurité de votre résidence.</p>
+      <div class="field">
+        <label for="phone-input">Numéro de téléphone</label>
+        <div class="phone-input-wrap">
+          <span class="phone-prefix">🇸🇳 +221</span>
+          <input id="phone-input" type="tel" inputmode="numeric" placeholder="77 512 34 09" maxlength="11">
+        </div>
+        <div class="hint">Ce numéro doit être associé à votre appartement.</div>
+      </div>
+      <button class="btn btn-primary" id="btn-send-otp">Recevoir le code <svg><use href="#i-arrow"/></svg></button>
+      <p class="auth-foot">Vos données sont protégées conformément à la loi n°2008-12 sur la protection des données personnelles.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       AUTH: OTP VERIFY
+       ============================================================ -->
+  <section class="screen" id="screen-otp">
+    <div class="auth-wrap" style="position:relative">
+      <button class="icon-btn back-btn" id="btn-back-phone"><svg><use href="#i-arrow-left"/></svg></button>
+      <div class="auth-logo"><svg><use href="#i-lock"/></svg></div>
+      <h1>Vérification</h1>
+      <p class="lead">Entrez le code à 4 chiffres envoyé par SMS au <b id="otp-phone-display" class="mono">+221 77 512 34 09</b>.</p>
+      <div class="field">
+        <div class="otp-row">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-verify-otp">Vérifier <svg><use href="#i-check"/></svg></button>
+      <p class="auth-foot">Vous n'avez rien reçu ? <a href="#" id="btn-resend">Renvoyer le code</a></p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       MAIN APP SHELL (after login)
+       ============================================================ -->
+  <section class="screen" id="screen-app">
+    <header class="app-header">
+      <div class="avatar" id="hdr-avatar">FS</div>
+      <div class="id-block">
+        <div class="greet" id="hdr-greet">Bonjour,</div>
+        <div class="locname"><svg><use href="#i-pin"/></svg><span id="hdr-locname">Résidence Almadies · A-305</span><span class="plan-pill" id="hdr-plan-pill">Payant</span></div>
+      </div>
+      <button class="icon-btn" id="btn-theme"><svg><use href="#i-sun"/></svg></button>
+      <button class="icon-btn" id="btn-notif"><svg><use href="#i-bell"/></svg><span class="dot" id="notif-dot" hidden></span></button>
+    </header>
+
+    <!-- ---------------- TAB: HOME ---------------- -->
+    <div class="scroll tab-panel" id="tab-home">
+      <div class="status-card" id="status-card">
+        <div class="ico"><svg><use href="#i-shield-check"/></svg></div>
+        <div>
+          <h3 id="status-title">Tout va bien</h3>
+          <p id="status-sub">Aucun incident actif sur votre résidence</p>
+        </div>
+      </div>
+
+      <div class="offline-banner" id="offline-banner" hidden>
+        <div class="ob-top">
+          <span class="ico"><svg><use href="#i-wifi-off"/></svg></span>
+          <div class="tx">
+            <b>Pas de connexion internet détectée</b>
+            <span>Vos alertes seront envoyées par SMS via votre opérateur, sans données mobiles.</span>
+          </div>
+        </div>
+        <a href="#" id="link-offline-info" class="link-offline-info">Comment ça fonctionne ?</a>
+      </div>
+
+      <div id="home-premium">
+        <div class="sec-title">Accès rapide</div>
+        <div class="quick-row">
+          <button class="quick-btn" id="btn-call-security"><span class="ico"><svg><use href="#i-phone"/></svg></span>Appeler la sécurité</button>
+          <button class="quick-btn" id="btn-share-location"><span class="ico"><svg><use href="#i-share"/></svg></span>Partager ma position</button>
+        </div>
+
+        <div class="sec-title">En cas de besoin</div>
+        <div class="tier-stack">
+          <button class="tier-btn critical" data-tier="critical">
+            <span class="ico"><svg><use href="#i-siren"/></svg></span>
+            <span class="tx"><span class="t">Urgence critique</span><span class="s">Danger immédiat, intrusion, arme signalée</span></span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <button class="tier-btn warn" data-tier="warn">
+            <span class="ico"><svg><use href="#i-alert"/></svg></span>
+            <span class="tx"><span class="t">Alerte sécurité</span><span class="s">Comportement suspect, conflit, intrusion mineure</span></span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <button class="tier-btn assist" data-tier="assist">
+            <span class="ico"><svg><use href="#i-user"/></svg></span>
+            <span class="tx"><span class="t">Assistance</span><span class="s">Besoin d'aide non-urgent, accès, information</span></span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="home-free" hidden>
+        <div class="sec-title">Alerte sécurité</div>
+        <button class="tier-btn warn free-alert-btn" data-tier="warn">
+          <span class="ico"><svg><use href="#i-alert"/></svg></span>
+          <span class="tx"><span class="t">Déclencher une alerte</span><span class="s">Maintenez pour alerter vos contacts, puis vos voisins si personne ne répond</span></span>
+          <svg class="chev"><use href="#i-chevron"/></svg>
+        </button>
+        <p class="free-plan-note">Formule gratuite : votre alerte est envoyée à vos contacts d'urgence, puis élargie aux voisins de votre résidence qui ont l'application si personne ne répond. <a href="#" id="link-upgrade-home">Passer à la formule payante</a> pour un agent de sécurité professionnel et le suivi en direct sur la carte.</p>
+      </div>
+
+      <div class="sec-title">Activité récente <span class="link" id="link-see-history">Tout voir</span></div>
+      <div class="card card-pad" id="recent-activity-card"></div>
+    </div>
+
+    <!-- ---------------- TAB: HISTORIQUE ---------------- -->
+    <div class="scroll tab-panel" id="tab-history" hidden>
+      <h1 class="view-title">Historique</h1>
+      <p class="view-sub">Toutes vos alertes et demandes d'assistance</p>
+      <div class="card card-pad" id="history-list"></div>
+    </div>
+
+    <!-- ---------------- TAB: PROFIL ---------------- -->
+    <div class="scroll tab-panel" id="tab-profile" hidden>
+      <h1 class="view-title">Profil</h1>
+      <p class="view-sub">Vos informations et préférences</p>
+
+      <div class="card card-pad" style="display:flex;align-items:center;gap:13px;margin-bottom:18px">
+        <div class="avatar" style="width:52px;height:52px;font-size:16px">FS</div>
+        <div>
+          <div style="font-family:var(--font-display);font-weight:700;font-size:15px" id="prof-name">Fatou Sarr</div>
+          <div style="font-size:12px;color:var(--text-faint)" id="prof-unit">Résidence Almadies · Bât. A · A-305</div>
+        </div>
+      </div>
+
+      <div class="sec-title">Compte</div>
+      <div class="card card-pad">
+        <div class="list-row"><span class="ico"><svg><use href="#i-phone"/></svg></span><span class="tx"><span class="t">Téléphone</span><span class="s" id="prof-phone">+221 78 219 60 44</span></span><span class="pill good"><svg style="width:11px;height:11px"><use href="#i-check"/></svg>Vérifié</span></div>
+        <div class="list-row"><span class="ico"><svg><use href="#i-fingerprint"/></svg></span><span class="tx"><span class="t">Vérification OTP</span><span class="s">Compte sécurisé, dernière vérification aujourd'hui</span></span></div>
+      </div>
+
+      <div class="sec-title">Formule</div>
+      <div class="card card-pad">
+        <div class="plan-toggle">
+          <button class="plan-opt" data-plan="free">Gratuit</button>
+          <button class="plan-opt" data-plan="paid">Payant</button>
+        </div>
+        <p class="hint" id="plan-desc" style="margin-top:10px"></p>
+      </div>
+
+      <div class="sec-title">Contacts d'urgence</div>
+      <div class="card card-pad" id="contacts-card"></div>
+
+      <div class="sec-title">Localisation</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">Partage de position</span><span class="s" id="loc-share-sub">Nécessaire pour vous localiser en cas d'alerte</span></span><button class="switch on" id="switch-location"></button></div>
+      </div>
+
+      <div class="sec-title">Sécurité</div>
+      <div class="card card-pad">
+        <button class="list-row" id="btn-set-safe-code"><span class="ico"><svg><use href="#i-lock"/></svg></span><span class="tx"><span class="t">Code de sécurité</span><span class="s">Confirme une annulation réelle d'alerte</span></span><span class="mono" style="color:var(--text-faint);font-size:13px;margin-right:2px">••••</span><svg class="chev"><use href="#i-chevron"/></svg></button>
+        <button class="list-row" id="btn-set-duress-code"><span class="ico" style="color:var(--crit)"><svg><use href="#i-alert"/></svg></span><span class="tx"><span class="t">Code de détresse</span><span class="s">Si vous êtes forcé(e) d'annuler, une alerte silencieuse part à votre place</span></span><span class="mono" style="color:var(--text-faint);font-size:13px;margin-right:2px">••••</span><svg class="chev"><use href="#i-chevron"/></svg></button>
+      </div>
+
+      <div class="sec-title">Connectivité</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="ico"><svg><use href="#i-wifi-off"/></svg></span><span class="tx"><span class="t">État de la connexion</span><span class="s" id="connectivity-sub">En ligne — les alertes utilisent le suivi en direct</span></span><span class="pill good" id="connectivity-pill"><span class="d"></span>En ligne</span></div>
+        <div class="switch-row" style="border-top:1px solid var(--border);margin-top:2px;padding-top:14px"><span class="tx"><span class="t">Simuler une connexion faible</span><span class="s">Pour démonstration — force le mode SMS de secours</span></span><button class="switch" id="switch-force-offline"></button></div>
+        <p class="hint" style="margin-top:10px">Sans aucun réseau du tout (SMS compris), un raccourci permet aussi de composer directement le code USSD de votre opérateur pour déclencher une alerte.</p>
+      </div>
+
+      <div class="sec-title">Données</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="ico"><svg><use href="#i-wifi-off"/></svg></span><span class="tx"><span class="t">Mode données économes</span><span class="s" id="datasaver-sub">Désactive polices web et carte interactive pour réduire la consommation</span></span><button class="switch" id="switch-datasaver"></button></div>
+        <p class="hint" id="datasaver-hint" style="margin-top:10px;display:none">Suggéré automatiquement : votre connexion semble lente ou en mode économie de données.</p>
+      </div>
+
+      <div class="sec-title">Notifications</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">Notifications push</span><span class="s">Alertes et mises à jour dans l'application</span></span><button class="switch on" data-pref="push"></button></div>
+        <div class="switch-row"><span class="tx"><span class="t">SMS</span><span class="s">Recevoir un SMS en cas d'alerte confirmée</span></span><button class="switch on" data-pref="sms"></button></div>
+        <div class="switch-row"><span class="tx"><span class="t">Appel vocal</span><span class="s">Appel automatique pour les urgences critiques</span></span><button class="switch on" data-pref="call"></button></div>
+      </div>
+
+      <div class="sec-title">Apparence</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">Thème</span><span class="s" id="theme-label-sub">Clair</span></span>
+          <div style="display:flex;gap:6px">
+            <button class="icon-btn theme-opt" data-theme-choice="light" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-sun"/></svg></button>
+            <button class="icon-btn theme-opt" data-theme-choice="dark" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-moon"/></svg></button>
+            <button class="icon-btn theme-opt" data-theme-choice="system" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-monitor"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title">Aide</div>
+      <div class="card card-pad">
+        <button class="list-row" id="btn-faq"><span class="ico"><svg><use href="#i-help"/></svg></span><span class="tx"><span class="t">Questions fréquentes</span><span class="s">Comment fonctionnent les alertes</span></span><svg class="chev"><use href="#i-chevron"/></svg></button>
+        <button class="list-row" id="btn-logout"><span class="ico" style="color:var(--crit)"><svg><use href="#i-log-out"/></svg></span><span class="tx"><span class="t" style="color:var(--crit)">Se déconnecter</span></span></button>
+      </div>
+      <p class="auth-foot" style="margin-top:18px">Wallu Incident OS · Sentinel Sécurité SN</p>
+    </div>
+
+    <nav class="tabbar">
+      <button class="tab-item active" data-tab="home"><span class="tab-ico-wrap"><svg><use href="#i-home"/></svg></span><span>Accueil</span></button>
+      <button class="tab-item" data-tab="history"><span class="tab-ico-wrap"><svg><use href="#i-history"/></svg></span><span>Historique</span></button>
+      <button class="tab-item" data-tab="profile"><span class="tab-ico-wrap"><svg><use href="#i-user"/></svg></span><span>Profil</span></button>
+    </nav>
+  </section>
+
+  <!-- ============================================================
+       TRIGGER / HOLD-TO-SEND OVERLAY
+       ============================================================ -->
+  <section class="trigger-screen" id="trigger-screen" hidden>
+    <button class="close-x" id="btn-close-trigger"><svg><use href="#i-x"/></svg></button>
+    <div class="trigger-top">
+      <div class="t" id="trigger-title">Urgence critique</div>
+      <p class="s" id="trigger-sub">Maintenez le bouton appuyé pour alerter immédiatement votre équipe de sécurité et partager votre position.</p>
+    </div>
+    <div class="hold-wrap">
+      <svg class="hold-ring-bg" viewBox="0 0 190 190"><circle cx="95" cy="95" r="85"/></svg>
+      <svg class="hold-ring-fg" viewBox="0 0 190 190" id="hold-ring-fg"><circle cx="95" cy="95" r="85"/></svg>
+      <button class="hold-btn pulse-anim" id="hold-btn">
+        <svg><use href="#i-siren"/></svg>
+        <span class="lbl" id="hold-btn-label">MAINTENIR</span>
+      </button>
+    </div>
+    <div class="trigger-bottom">
+      <p class="hint">Votre position GPS sera partagée avec le centre de contrôle</p>
+      <button class="btn-text-alt" id="btn-tap-send">ou appuyez ici pour envoyer sans maintenir</button>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       ACTIVE ALERT (tracking) SCREEN
+       ============================================================ -->
+  <section class="alert-screen" id="alert-screen" hidden>
+    <div class="alert-map-wrap">
+      <div id="alert-map"></div>
+      <div class="alert-map-topbar">
+        <span class="pill-status"><span class="d" id="alert-status-dot" style="background:var(--warn)"></span><span id="alert-status-text">Recherche d'un agent…</span></span>
+        <button class="map-icon-btn" id="btn-minimize-alert"><svg><use href="#i-chevron" transform="rotate(-90 12 12)"/></svg></button>
+      </div>
+    </div>
+    <div class="alert-sheet">
+      <div class="sheet-handle"></div>
+      <div class="stepper" id="alert-stepper"></div>
+      <div id="alert-agent-zone"></div>
+      <div class="alert-meta-row">
+        <span>Réf. <b class="mono" id="alert-ref">—</b></span>
+        <span>Écoulé <b class="mono" id="alert-elapsed">00:00</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       COMMUNITY ALERT SCREEN (free plan — contacts, then nearby app holders)
+       ============================================================ -->
+  <section class="alert-screen" id="community-screen" hidden>
+    <div class="community-top">
+      <div class="alert-map-topbar">
+        <span class="pill-status"><span class="d" id="community-status-dot" style="background:var(--warn)"></span><span id="community-status-text">Contacts notifiés</span></span>
+        <button class="map-icon-btn" id="btn-minimize-community"><svg><use href="#i-chevron" transform="rotate(-90 12 12)"/></svg></button>
+      </div>
+      <div class="community-radar stage1" id="community-radar">
+        <div class="ring ring-3"></div>
+        <div class="ring ring-2"></div>
+        <div class="ring ring-1"></div>
+        <div class="core"><svg><use href="#i-siren"/></svg></div>
+      </div>
+    </div>
+    <div class="alert-sheet">
+      <div class="sheet-handle"></div>
+      <div id="community-stages"></div>
+      <div class="alert-meta-row">
+        <span>Réf. <b class="mono" id="community-ref">—</b></span>
+        <span>Écoulé <b class="mono" id="community-elapsed">00:00</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       GENERIC SHEET MODAL (contacts, notifications, history detail, FAQ)
+       ============================================================ -->
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet-modal" id="sheet-modal"></div>
+
+  <!-- ============================================================
+       TOASTS
+       ============================================================ -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+</div>
+
+<script>
+/* Idem pour la librairie Leaflet : en mode données économes, la carte est
+   remplacée par une visualisation légère en HTML/SVG (voir renderLightweightTrack
+   dans js/app.js) — inutile de télécharger la librairie et ses tuiles. */
+if (!window.__WALLU_DATASAVER__) {
+  document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+}
+</script>
+<script src="js/app.js"></script>
+</body>
+</html>

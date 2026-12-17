@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<title>Wallu Agent — Espace agent de sécurité</title>
+<meta name="description" content="Recevez vos dispatchs, intervenez sur les incidents et suivez vos interventions en direct.">
+<meta name="theme-color" content="#0B726F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wallu Agent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ ICON SPRITE ============ -->
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><circle cx="12" cy="10" r="2"/><path d="M9 15c0-1.5 1.3-2.5 3-2.5s3 1 3 2.5"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 11a6 6 0 1112 0c0 4 1.5 5.5 1.5 5.5H4.5S6 15 6 11z"/><path d="M10 19a2 2 0 004 0"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l2 5-2.5 1.5a12 12 0 006 6L16 14l5 2v3a2 2 0 01-2 2C10.5 21 3 13.5 3 6a2 2 0 012-2z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-11.5A7 7 0 105 9.5C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4.5-6 7-6s6 2 7 6"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16l1.5-5A2 2 0 017.4 9.5h9.2A2 2 0 0118.5 11L20 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7.5" cy="20" r="1.4"/><circle cx="16.5" cy="20" r="1.4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1110 3.2a6.8 6.8 0 0010 11.3z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="1.6"/><path d="M8 20h8M12 16.5V20"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 00-2 2v12a2 2 0 002 2h3"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h5v-6h2v6h5v-9"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9"/><path d="M3 12V6M3 12h6"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2-2.6 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><path d="M12 2v3"/><path d="M5 21v-6a7 7 0 0114 0v6z"/><path d="M4 21h16"/><path d="M12 9v3"/></symbol>
+<symbol id="i-navigation" viewBox="0 0 24 24"><path d="M12 2L4 21l8-5 8 5L12 2z"/></symbol>
+<symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z"/><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M9 11h6M9 15h6"/></symbol>
+<symbol id="i-moto" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M6 18h6l1.5-4.5H17"/><path d="M11 13.5l2.5-4h3"/><path d="M4 18H3"/></symbol>
+<symbol id="i-walk" viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="1.8" ry="2.6"/><ellipse cx="15.5" cy="12.5" rx="1.8" ry="2.6" transform="rotate(20 15.5 12.5)"/><ellipse cx="8.5" cy="19" rx="1.8" ry="2.6"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="6.5" y="8" width="11" height="13" rx="2"/><path d="M9.5 8V7M14.5 8V7"/><circle cx="12" cy="14" r="1.6"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 3v18"/><path d="M6 4h12l-3 4 3 4H6"/></symbol>
+<symbol id="i-qrcode" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20v.01"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.5" r="3.4"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/></symbol>
+</defs>
+</svg>
+
+<div class="app-frame" id="app-frame">
+
+  <!-- ============================================================
+       AUTH: PHONE ENTRY
+       ============================================================ -->
+  <section class="screen" id="screen-phone">
+    <div class="auth-wrap">
+      <div class="auth-logo"><svg><use href="#i-agent"/></svg></div>
+      <h1>Wallu Agent</h1>
+      <p class="lead">Connectez-vous avec votre numéro d'agent pour accéder à vos dispatchs et interventions.</p>
+      <div class="field">
+        <label for="phone-input">Numéro d'agent</label>
+        <div class="phone-input-wrap">
+          <span class="phone-prefix">🇸🇳 +221</span>
+          <input id="phone-input" type="tel" inputmode="numeric" placeholder="78 044 61 90" maxlength="12">
+        </div>
+        <div class="hint">Ce numéro doit être enregistré auprès de Sentinel Sécurité SN.</div>
+        <div class="field-error" id="phone-error" hidden><svg><use href="#i-alert"/></svg><span id="phone-error-text"></span></div>
+      </div>
+      <button class="btn btn-primary" id="btn-send-otp">Recevoir le code <svg><use href="#i-arrow"/></svg></button>
+      <p class="auth-foot">Wallu Incident OS · Espace agent de terrain</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       AUTH: OTP VERIFY
+       ============================================================ -->
+  <section class="screen" id="screen-otp">
+    <div class="auth-wrap" style="position:relative">
+      <button class="icon-btn back-btn" id="btn-back-phone"><svg><use href="#i-arrow-left"/></svg></button>
+      <div class="auth-logo"><svg><use href="#i-lock"/></svg></div>
+      <h1>Vérification</h1>
+      <p class="lead">Entrez le code à 4 chiffres envoyé par SMS au <b id="otp-phone-display" class="mono">+221 78 044 61 90</b>.</p>
+      <div class="field">
+        <div class="otp-row">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-verify-otp">Vérifier <svg><use href="#i-check"/></svg></button>
+      <p class="auth-foot">Vous n'avez rien reçu ? <a href="#" id="btn-resend">Renvoyer le code</a></p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       MAIN APP SHELL (after login)
+       ============================================================ -->
+  <section class="screen" id="screen-app">
+    <header class="app-header">
+      <div class="avatar" id="hdr-avatar">MD</div>
+      <div class="id-block">
+        <div class="greet" id="hdr-greet">Bonjour,</div>
+        <div class="locname"><svg><use href="#i-pin"/></svg><span id="hdr-locname">SEC-001 · Zone Almadies</span><span class="plan-pill on" id="hdr-status-pill">En service</span></div>
+      </div>
+      <button class="icon-btn" id="btn-agent-sos" style="color:var(--crit);border-color:rgba(196,48,43,.3)" title="Alerte SOS agent"><svg><use href="#i-siren"/></svg></button>
+      <button class="icon-btn" id="btn-theme"><svg><use href="#i-sun"/></svg></button>
+      <button class="icon-btn" id="btn-notif"><svg><use href="#i-bell"/></svg><span class="dot" id="notif-dot" hidden></span></button>
+    </header>
+    <div class="queue-banner" id="queue-banner" hidden></div>
+
+    <!-- ---------------- TAB: ACCUEIL ---------------- -->
+    <div class="scroll tab-panel" id="tab-home">
+      <div class="status-card" id="status-card">
+        <div class="ico"><svg><use href="#i-shield-check"/></svg></div>
+        <div>
+          <h3 id="status-title"><span class="live-dot" id="status-live-dot"></span>Disponible</h3>
+          <p id="status-sub">En attente de dispatch…</p>
+        </div>
+      </div>
+
+      <div class="sec-title">Statut de service</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">En service</span><span class="s" id="service-sub">Vous pouvez recevoir des dispatchs</span></span><button class="switch on" id="switch-service"></button></div>
+      </div>
+
+      <div class="sec-title">Aujourd'hui</div>
+      <div class="stat-grid">
+        <div class="stat-tile"><div class="v" id="stat-count">0</div><div class="l">Interventions</div></div>
+        <div class="stat-tile"><div class="v" id="stat-avg">—</div><div class="l">Temps moy.</div></div>
+        <div class="stat-tile"><div class="v" id="stat-dist">0 km</div><div class="l">Parcourus</div></div>
+      </div>
+
+      <div class="sec-title">Accès rapide</div>
+      <div class="quick-row">
+        <button class="quick-btn" id="btn-call-dispatch"><span class="ico"><svg><use href="#i-radio"/></svg></span>Appeler le centre</button>
+        <button class="quick-btn" id="btn-report-issue"><span class="ico"><svg><use href="#i-clipboard"/></svg></span>Signaler un problème</button>
+      </div>
+
+      <div class="sec-title">Activité récente <span class="link" id="link-see-history">Tout voir</span></div>
+      <div class="card card-pad" id="recent-activity-card"></div>
+    </div>
+
+    <!-- ---------------- TAB: RONDE ---------------- -->
+    <div class="scroll tab-panel" id="tab-round" hidden>
+      <h1 class="view-title">Ronde</h1>
+      <p class="view-sub">Pointage des points de contrôle de <span id="round-zone">Résidence Almadies</span></p>
+      <div class="card card-pad" style="margin-bottom:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="font-weight:700;font-size:13.5px" id="round-progress-label">0 / 5 points scannés</div>
+            <div class="hint" id="round-progress-sub" style="margin-top:2px">Commencez la ronde en scannant le premier point</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btn-round-reset">Nouvelle ronde</button>
+        </div>
+      </div>
+      <div id="round-checkpoints"></div>
+    </div>
+
+    <!-- ---------------- TAB: HISTORIQUE ---------------- -->
+    <div class="scroll tab-panel" id="tab-history" hidden>
+      <h1 class="view-title">Historique</h1>
+      <p class="view-sub">Toutes vos interventions passées</p>
+      <div class="card card-pad" id="history-list"></div>
+    </div>
+
+    <!-- ---------------- TAB: PROFIL ---------------- -->
+    <div class="scroll tab-panel" id="tab-profile" hidden>
+      <h1 class="view-title">Profil</h1>
+      <p class="view-sub">Vos informations et votre équipement</p>
+
+      <div class="card card-pad" style="display:flex;align-items:center;gap:13px;margin-bottom:18px">
+        <div class="avatar" style="width:52px;height:52px;font-size:16px">MD</div>
+        <div>
+          <div style="font-family:var(--font-display);font-weight:700;font-size:15px" id="prof-name">Moustapha Diagne</div>
+          <div style="font-size:12px;color:var(--text-faint)" id="prof-code">SEC-001 · Sentinel Sécurité SN</div>
+        </div>
+      </div>
+
+      <div class="sec-title">Compte</div>
+      <div class="card card-pad">
+        <div class="list-row"><span class="ico"><svg><use href="#i-phone"/></svg></span><span class="tx"><span class="t">Téléphone</span><span class="s" id="prof-phone">+221 78 044 61 90</span></span><span class="pill good"><svg style="width:11px;height:11px"><use href="#i-check"/></svg>Vérifié</span></div>
+        <div class="list-row"><span class="ico"><svg><use href="#i-pin"/></svg></span><span class="tx"><span class="t">Zone d'affectation</span><span class="s" id="prof-zone">Résidence Almadies</span></span></div>
+      </div>
+
+      <div class="sec-title">Équipement</div>
+      <div class="card card-pad">
+        <div class="list-row"><span class="ico" id="prof-vehicle-ico"><svg><use href="#i-car"/></svg></span><span class="tx"><span class="t">Véhicule</span><span class="s" id="prof-vehicle">Voiture de patrouille</span></span></div>
+        <div style="padding-top:12px">
+          <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:8px">Compétences</div>
+          <div class="chip-row" id="prof-skills"></div>
+        </div>
+      </div>
+
+      <div class="sec-title">Notifications</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">Notifications push</span><span class="s">Nouveaux dispatchs et mises à jour</span></span><button class="switch on" data-pref="push"></button></div>
+        <div class="switch-row"><span class="tx"><span class="t">Sonnerie de dispatch</span><span class="s">Son fort même en mode silencieux</span></span><button class="switch on" data-pref="sound"></button></div>
+        <div class="switch-row"><span class="tx"><span class="t">Vibration</span><span class="s">Pour les urgences critiques</span></span><button class="switch on" data-pref="vibrate"></button></div>
+      </div>
+
+      <div class="sec-title">Apparence</div>
+      <div class="card card-pad">
+        <div class="switch-row"><span class="tx"><span class="t">Thème</span><span class="s" id="theme-label-sub">Clair</span></span>
+          <div style="display:flex;gap:6px">
+            <button class="icon-btn theme-opt" data-theme-choice="light" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-sun"/></svg></button>
+            <button class="icon-btn theme-opt" data-theme-choice="dark" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-moon"/></svg></button>
+            <button class="icon-btn theme-opt" data-theme-choice="system" style="width:32px;height:32px"><svg style="width:14px;height:14px"><use href="#i-monitor"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title">Aide</div>
+      <div class="card card-pad">
+        <button class="list-row" id="btn-faq"><span class="ico"><svg><use href="#i-help"/></svg></span><span class="tx"><span class="t">Questions fréquentes</span><span class="s">Protocole d'intervention, code de détresse</span></span><svg class="chev"><use href="#i-chevron"/></svg></button>
+        <button class="list-row" id="btn-logout"><span class="ico" style="color:var(--crit)"><svg><use href="#i-log-out"/></svg></span><span class="tx"><span class="t" style="color:var(--crit)">Se déconnecter</span></span></button>
+      </div>
+      <p class="auth-foot" style="margin-top:18px">Wallu Incident OS · Sentinel Sécurité SN</p>
+    </div>
+
+    <nav class="tabbar">
+      <button class="tab-item active" data-tab="home"><span class="tab-ico-wrap"><svg><use href="#i-home"/></svg></span><span>Accueil</span></button>
+      <button class="tab-item" data-tab="round"><span class="tab-ico-wrap"><svg><use href="#i-layers"/></svg></span><span>Ronde</span></button>
+      <button class="tab-item" data-tab="history"><span class="tab-ico-wrap"><svg><use href="#i-history"/></svg></span><span>Historique</span></button>
+      <button class="tab-item" data-tab="profile"><span class="tab-ico-wrap"><svg><use href="#i-user"/></svg></span><span>Profil</span></button>
+    </nav>
+  </section>
+
+  <!-- ============================================================
+       INCOMING DISPATCH (accept/decline, countdown ring)
+       ============================================================ -->
+  <section class="trigger-screen" id="dispatch-screen" hidden>
+    <button class="close-x" id="btn-close-dispatch" hidden><svg><use href="#i-x"/></svg></button>
+    <div class="trigger-top">
+      <div class="t" id="dispatch-title">Urgence critique</div>
+      <p class="s" id="dispatch-sub">Nouveau dispatch — Sonnerie continue et vibration, comme un appel entrant</p>
+    </div>
+    <div class="dispatch-card" id="dispatch-card"></div>
+    <div class="hold-wrap">
+      <svg class="hold-ring-bg" viewBox="0 0 150 150"><circle cx="75" cy="75" r="68"/></svg>
+      <svg class="hold-ring-fg" viewBox="0 0 150 150" id="dispatch-ring-fg"><circle cx="75" cy="75" r="68"/></svg>
+      <div class="hold-btn">
+        <span class="big-num" id="dispatch-countdown">18</span>
+        <span class="lbl">SECONDES</span>
+      </div>
+    </div>
+    <div class="trigger-bottom">
+      <p class="hint">Sans réponse, le dispatch est proposé à l'agent disponible suivant</p>
+      <div class="dispatch-actions">
+        <button class="btn btn-ghost" id="btn-decline-dispatch" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)">Décliner</button>
+        <button class="btn btn-primary" id="btn-accept-dispatch" style="background:#fff;color:var(--text)">Accepter</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       ACTIVE INTERVENTION SCREEN
+       ============================================================ -->
+  <section class="alert-screen" id="alert-screen" hidden>
+    <div class="alert-map-wrap">
+      <div id="alert-map"></div>
+      <div class="alert-map-topbar">
+        <span class="pill-status"><span class="d" id="alert-status-dot" style="background:var(--warn)"></span><span id="alert-status-text">En route</span></span>
+        <div style="display:flex;gap:8px">
+          <button class="map-icon-btn" id="btn-agent-sos-alert" style="color:var(--crit)" title="Alerte SOS agent"><svg><use href="#i-siren"/></svg></button>
+          <button class="map-icon-btn" id="btn-minimize-alert"><svg><use href="#i-chevron" transform="rotate(-90 12 12)"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="alert-sheet">
+      <div class="sheet-handle"></div>
+      <div class="stepper" id="alert-stepper"></div>
+      <div id="alert-duress-zone"></div>
+      <div id="alert-resident-zone"></div>
+      <div class="alert-meta-row">
+        <span>Réf. <b class="mono" id="alert-ref">—</b></span>
+        <span>Écoulé <b class="mono" id="alert-elapsed">00:00</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       AGENT SOS (lone-worker safety — the agent's OWN safety, distinct
+       from the resident-side duress protocol) — cancelling requires a
+       deliberate hold, the same way triggering an alert does elsewhere
+       in Wallu, so a struggle can't stand down the alert with one tap.
+       ============================================================ -->
+  <section class="trigger-screen critical" id="sos-screen" hidden>
+    <div class="trigger-top">
+      <div class="t">SOS agent actif</div>
+      <p class="s" id="sos-sub">Le centre de contrôle et les agents à proximité ont été alertés de votre position.</p>
+    </div>
+    <div class="hold-wrap">
+      <svg class="hold-ring-bg" viewBox="0 0 150 150"><circle cx="75" cy="75" r="68"/></svg>
+      <svg class="hold-ring-fg" viewBox="0 0 150 150" id="sos-ring-fg"><circle cx="75" cy="75" r="68"/></svg>
+      <button class="hold-btn pulse-anim" id="sos-cancel-btn">
+        <svg style="width:26px;height:26px"><use href="#i-siren"/></svg>
+        <span class="lbl" id="sos-cancel-label">MAINTENIR</span>
+      </button>
+    </div>
+    <div class="trigger-bottom">
+      <p class="hint">Maintenez pour confirmer que vous êtes en sécurité et annuler l'alerte · Écoulé <span class="mono" id="sos-elapsed">00:00</span></p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       FULLSCREEN SIGNATURE (comfort mode) — the inline pad in the closing
+       report sheet is small; this expands it to the whole screen so the
+       resident can sign more comfortably before the agent closes the report
+       ============================================================ -->
+  <section class="signature-fullscreen" id="signature-fullscreen" hidden>
+    <div class="sf-head">
+      <span class="sf-title">Signature du résident</span>
+      <button class="icon-btn" id="btn-sf-close" title="Fermer"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sf-canvas-wrap">
+      <canvas id="signature-fullscreen-canvas"></canvas>
+      <div class="sf-hint">Signez ici avec le doigt</div>
+    </div>
+    <div class="sf-foot">
+      <button class="btn btn-ghost" id="btn-sf-clear">Effacer</button>
+      <button class="btn btn-primary" id="btn-sf-done"><svg><use href="#i-check"/></svg>Valider la signature</button>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       GENERIC SHEET MODAL (rapport de clôture, historique, FAQ…)
+       ============================================================ -->
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet-modal" id="sheet-modal"></div>
+
+  <!-- ============================================================
+       TOASTS
+       ============================================================ -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- shared cross-app link (see ../ARCHITECTURE-PROPOSAL.md) — silently inert if missing/blocked -->
+<script src="../shared/wallu-geo.js"></script>
+<script src="../shared/wallu-bus.js"></script>
+<script src="../shared/wallu-directory.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
