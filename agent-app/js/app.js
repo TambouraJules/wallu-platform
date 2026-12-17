@@ -199,14 +199,21 @@ function switchTab(tab){
 document.querySelectorAll('.tab-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
 /* ============================================================
-   AUTH FLOW — the OTP step itself stays presentational (any 4-digit code
-   works, there is no real SMS gateway here), but reaching that step now
-   requires a phone number a tenant admin actually registered in
-   control-center's "Agents" page. A phone number alone is a weak login
-   factor even with a real OTP behind it — anyone can type any number in —
-   so this mirrors a standard control for closed workforce apps (phone/
-   device allowlisting): a number the tenant never registered is rejected
-   before it can even request a code. See shared/wallu-directory.js.
+   AUTH FLOW — real backend (Palier 2). A phone number must match an agent
+   registered by a dispatcher in control-center's "Agents" page — checked
+   via the rpc_find_agent_by_phone() database function (see
+   ../supabase/functions_agent_auth.sql), which replaces the old
+   client-side shared/wallu-directory.js lookup (a localStorage list,
+   readable/writable from the devtools) with a real server-side check. A
+   phone number alone is a weak login factor even with a real OTP behind
+   it — anyone can type any number in — so a number the tenant never
+   registered is rejected before it can even request a code, same security
+   rationale as before, now actually enforced server-side.
+
+   Once the number is recognized, agent-app requests a real OTP SMS via
+   Supabase Auth + Twilio Verify (../shared/wallu-supabase.js) and the
+   6-digit code must match what Twilio actually sent — the OTP step is no
+   longer presentational.
    ============================================================ */
 function setPhoneError(msg){
   const field = document.getElementById('phone-input').closest('.field');
@@ -216,36 +223,114 @@ function setPhoneError(msg){
   if (msg) document.getElementById('phone-error-text').textContent = msg;
 }
 document.getElementById('phone-input').addEventListener('input', () => setPhoneError(null));
-document.getElementById('btn-send-otp').addEventListener('click', () => {
+
+// Builds the E.164 phone Supabase Auth/Twilio need (+221XXXXXXXXX) from
+// whatever the resident typed — mirrors shared/wallu-directory.js's own
+// normalizePhone() (strip non-digits, drop a leading "221") so the same
+// input always resolves to the same canonical number.
+function toE164Senegal(raw){
+  const digits = String(raw||'').replace(/\D/g,'').replace(/^221/, '');
+  return '+221' + digits;
+}
+function setSendBusy(busy){
+  const btn = document.getElementById('btn-send-otp');
+  btn.disabled = busy;
+  btn.innerHTML = busy ? 'Envoi en cours…' : 'Recevoir le code <svg><use href="#i-arrow"/></svg>';
+}
+
+document.getElementById('btn-send-otp').addEventListener('click', async () => {
   const raw = document.getElementById('phone-input').value.trim();
   const v = raw || AGENT.phone.replace(/^\+221\s*/,'');
 
-  // If the shared directory can't be reached at all (no localStorage, or
-  // this app opened standalone/cross-origin from control-center) there is
-  // no roster to check against — fall back to the single built-in demo
-  // profile rather than locking every phone number out of a working demo,
-  // same fallback discipline as shared/wallu-bus.js.
-  const roster = window.WalluDirectory ? WalluDirectory.getRoster(WALLU_TENANT_ID) : [];
-  let displayPhone = '+221 ' + v;
-  if (roster.length){
-    const match = WalluDirectory.findByPhone(WALLU_TENANT_ID, v);
-    if (!match){
-      setPhoneError("Numéro non reconnu pour Sentinel Sécurité SN. Demandez à votre superviseur de l'enregistrer dans Control Center → Agents.");
-      return;
-    }
-    applyRegisteredIdentity(match);
-    displayPhone = match.phone;
+  if (!window.WalluSupabase){
+    setPhoneError("Connexion au service indisponible — vérifiez votre connexion internet et réessayez.");
+    return;
   }
+
   setPhoneError(null);
+  setSendBusy(true);
+
+  const { data: match, error: lookupError } = await WalluSupabase
+    .rpc('rpc_find_agent_by_phone', { p_tenant_id: WALLU_TENANT_ID, p_phone: v })
+    .maybeSingle();
+
+  if (lookupError){
+    setSendBusy(false);
+    setPhoneError("Erreur de connexion au service — réessayez dans un instant.");
+    return;
+  }
+  if (!match){
+    setSendBusy(false);
+    setPhoneError("Numéro non reconnu pour Sentinel Sécurité SN. Demandez à votre superviseur de l'enregistrer dans Control Center → Agents.");
+    return;
+  }
+  applyRegisteredIdentity(match);
+
+  const e164 = toE164Senegal(v);
+  const { error: otpError } = await WalluSupabase.auth.signInWithOtp({ phone: e164 });
+  setSendBusy(false);
+
+  if (otpError){
+    setPhoneError("Impossible d'envoyer le code SMS pour l'instant (" + otpError.message + "). Réessayez.");
+    return;
+  }
+
   STATE.phone = v;
-  document.getElementById('otp-phone-display').textContent = displayPhone;
+  STATE.authPhoneE164 = e164;
+  document.getElementById('otp-phone-display').textContent = match.phone;
   showScreen('screen-otp');
   setTimeout(()=>document.querySelector('#screen-otp .otp-d').focus(), 250);
 });
 document.getElementById('btn-back-phone').addEventListener('click', () => showScreen('screen-phone'));
-document.getElementById('btn-resend').addEventListener('click', (e) => { e.preventDefault(); toast('Code renvoyé', 'Un nouveau code a été envoyé par SMS'); });
+document.getElementById('btn-resend').addEventListener('click', async (e) => {
+  e.preventDefault();
+  if (!STATE.authPhoneE164 || !window.WalluSupabase) return;
+  const { error } = await WalluSupabase.auth.signInWithOtp({ phone: STATE.authPhoneE164 });
+  if (error) toast('Erreur', "Le renvoi du code a échoué, réessayez.", 'crit');
+  else toast('Code renvoyé', 'Un nouveau code a été envoyé par SMS');
+});
 wireDigitInputs(document.getElementById('screen-otp'));
-document.getElementById('btn-verify-otp').addEventListener('click', () => {
+document.getElementById('btn-verify-otp').addEventListener('click', async () => {
+  const digits = Array.from(document.querySelectorAll('#screen-otp .otp-d')).map(i => i.value).join('');
+  if (digits.length < 6){
+    toast('Code incomplet', 'Entrez les 6 chiffres reçus par SMS', 'crit');
+    return;
+  }
+  if (!window.WalluSupabase || !STATE.authPhoneE164){
+    toast('Erreur', 'Session de connexion perdue — revenez en arrière et réessayez.', 'crit');
+    return;
+  }
+
+  const btn = document.getElementById('btn-verify-otp');
+  btn.disabled = true;
+
+  const { data, error } = await WalluSupabase.auth.verifyOtp({
+    phone: STATE.authPhoneE164,
+    token: digits,
+    type: 'sms',
+  });
+
+  if (error){
+    btn.disabled = false;
+    toast('Code incorrect', error.message || "Vérifiez le code reçu par SMS et réessayez.", 'crit');
+    return;
+  }
+
+  // Lie le compte Supabase tout juste authentifié (auth.users) à l'identité
+  // agent déjà trouvée via rpc_find_agent_by_phone — upsert, car une
+  // reconnexion ultérieure du même agent retombe sur un profil existant.
+  const user = data.user;
+  if (user){
+    await WalluSupabase.from('profiles').upsert({
+      id: user.id,
+      tenant_id: WALLU_TENANT_ID,
+      role: 'agent',
+      phone: AGENT.phone,
+      agent_id: AGENT.code,
+    }, { onConflict: 'id' });
+  }
+
+  btn.disabled = false;
   STATE.authed = true;
   nextDispatchAt = Date.now() + rand(4000, 8000);
   showScreen('screen-app');

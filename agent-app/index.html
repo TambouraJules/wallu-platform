@@ -93,9 +93,11 @@
       <button class="icon-btn back-btn" id="btn-back-phone"><svg><use href="#i-arrow-left"/></svg></button>
       <div class="auth-logo"><svg><use href="#i-lock"/></svg></div>
       <h1>Vérification</h1>
-      <p class="lead">Entrez le code à 4 chiffres envoyé par SMS au <b id="otp-phone-display" class="mono">+221 78 044 61 90</b>.</p>
+      <p class="lead">Entrez le code à 6 chiffres envoyé par SMS au <b id="otp-phone-display" class="mono">+221 78 044 61 90</b>.</p>
       <div class="field">
         <div class="otp-row">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
+          <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
           <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
           <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
           <input class="otp-d" type="tel" inputmode="numeric" maxlength="1">
@@ -351,6 +353,9 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- real backend (Palier 2, see ../ARCHITECTURE-PROPOSAL.md) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../shared/wallu-supabase.js"></script>
 <!-- shared cross-app link (see ../ARCHITECTURE-PROPOSAL.md) — silently inert if missing/blocked -->
 <script src="../shared/wallu-geo.js"></script>
 <script src="../shared/wallu-bus.js"></script>
