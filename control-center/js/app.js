@@ -3388,6 +3388,21 @@ async function enterApp(user, fallbackName){
   startApp();
 }
 
+// Messages d'erreur Supabase Auth les plus fréquents à ce stade du flux,
+// traduits pour l'utilisateur — tout message non reconnu s'affiche tel quel
+// (anglais) plutôt que de masquer l'information.
+const AUTH_ERROR_FR = {
+  'Invalid login credentials': 'E-mail ou mot de passe incorrect.',
+  'Email not confirmed': 'Cette adresse n\'a pas encore été confirmée — vérifiez votre boîte mail (et les spams) pour le lien de confirmation envoyé à la création du compte.',
+  'User already registered': 'Un compte existe déjà avec cet e-mail — utilisez plutôt « Se connecter ».',
+  'Password should be at least 6 characters': 'Le mot de passe doit contenir au moins 6 caractères.',
+  'Unable to validate email address: invalid format': 'Adresse e-mail invalide.',
+};
+function translateAuthError(err){
+  const msg = err && err.message;
+  return AUTH_ERROR_FR[msg] || msg || 'Une erreur est survenue.';
+}
+
 btnLoginSubmit.addEventListener('click', async () => {
   const email = loginEmailInput.value.trim();
   const password = loginPasswordInput.value;
@@ -3412,7 +3427,7 @@ btnLoginSubmit.addEventListener('click', async () => {
       await enterApp(data.user);
     }
   } catch (err){
-    showLoginError(err && err.message === 'Invalid login credentials' ? 'E-mail ou mot de passe incorrect.' : ((err && err.message) || 'Une erreur est survenue.'));
+    showLoginError(translateAuthError(err));
     setLoginBusy(false);
   }
 });
