@@ -821,6 +821,22 @@ tbody tr:last-child td{border-bottom:none}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:520px){.field-row{grid-template-columns:1fr}}
 
+/* ============ ÉCRAN DE CONNEXION (dispatcher) ============ */
+.screen-login{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
+.login-brand{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.login-brand .brand-mark{width:30px;height:30px;color:var(--accent-500)}
+.login-brand .brand-word{font-family:'Sora',sans-serif;font-weight:800;font-size:16px;line-height:1.1}
+.login-brand .brand-tag{font-size:11px;color:var(--text-faint);font-weight:600}
+.login-title{font-size:17px;font-weight:800}
+.login-sub{font-size:12.5px;color:var(--text-muted);margin-top:-8px}
+.login-label{font-size:11px;font-weight:700;color:var(--text-faint)}
+.login-submit{justify-content:center;width:100%;padding:10px;font-size:13px;font-weight:700}
+.login-error{font-size:12px;color:var(--crit-ink);background:var(--crit-bg);border-radius:var(--radius-sm);padding:8px 10px}
+.login-notice{font-size:12px;color:var(--accent-700);background:var(--accent-50);border-radius:var(--radius-sm);padding:8px 10px}
+.login-toggle{font-size:12px;color:var(--text-muted);text-align:center;margin-top:2px}
+.login-toggle-btn{color:var(--accent-600);font-weight:700;text-decoration:underline;margin-left:4px}
+
 .switch{position:relative;display:inline-flex;width:38px;height:22px;flex:none;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .switch .track{position:absolute;inset:0;background:var(--border-strong);border-radius:999px;transition:background .15s;pointer-events:none}

@@ -3195,7 +3195,15 @@ document.getElementById('user-chip-btn').addEventListener('click', (e) => { e.st
 document.addEventListener('click', closeAllMenus);
 document.addEventListener('keydown', (e) => { if (e.key==='Escape') closeAllMenus(); });
 document.querySelectorAll('#user-menu [data-nav]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.nav)));
-document.getElementById('menu-logout').addEventListener('click', () => { closeAllMenus(); toast('good','Session locale','Déconnexion désactivée dans cette démo.'); });
+document.getElementById('menu-logout').addEventListener('click', async () => {
+  closeAllMenus();
+  if (window.WalluSupabase){
+    await WalluSupabase.auth.signOut();
+    location.reload();
+  } else {
+    toast('good','Session locale','Déconnexion désactivée dans cette démo.');
+  }
+});
 
 const THEME_ICONS = { system:'i-monitor', light:'i-sun', dark:'i-moon' };
 function applyTheme(choice){
@@ -3275,12 +3283,145 @@ function heartbeat(){
   // Other views (Résidents & sites, Paramètres, Analytics, Rôles, Facturation, Tenants…)
   // are intentionally left untouched by background ticks — see refreshLiveish() above.
 }
-setInterval(heartbeat, 1000);
+/* ============================================================
+   INIT — démarrage réel du tableau de bord (heartbeat + premiers
+   incidents de démo). N'est appelé qu'une fois l'authentification
+   dispatcher résolue — voir bloc AUTH ci-dessous.
+   ============================================================ */
+function startApp(){
+  setInterval(heartbeat, 1000);
+  for (let i=0;i<3;i++) spawnIncident();
+  STATE.incidents.forEach(inc => { inc.createdAt -= randi(30000,90000); inc.nextAt = Date.now() + rand(1000,3000); });
+  renderLive();
+  document.getElementById('clock').textContent = fmtClock(new Date());
+}
 
 /* ============================================================
-   INIT
+   AUTH — authentification dispatcher (Supabase, e-mail/mot de passe)
    ============================================================ */
-for (let i=0;i<3;i++) spawnIncident();
-STATE.incidents.forEach(inc => { inc.createdAt -= randi(30000,90000); inc.nextAt = Date.now() + rand(1000,3000); });
-renderLive();
-document.getElementById('clock').textContent = fmtClock(new Date());
+// Contrairement à agent-app/ (téléphone + code OTP), le dispatcher est un
+// utilisateur back-office : e-mail + mot de passe, via le provider "Email"
+// de Supabase Auth (activé par défaut, aucune configuration dashboard
+// requise contrairement à Twilio Verify pour agent-app). Même principe de
+// repli que le reste du projet : si shared/wallu-supabase.js est inerte
+// (CDN bloqué), on retombe directement sur l'ancien comportement — accès
+// direct, identité de démonstration figée.
+const screenLogin = document.getElementById('screen-login');
+const appRoot = document.getElementById('app');
+const loginTitle = document.getElementById('login-title');
+const loginSub = document.getElementById('login-sub');
+const loginNameGroup = document.getElementById('login-name-group');
+const loginNameInput = document.getElementById('login-name');
+const loginEmailInput = document.getElementById('login-email');
+const loginPasswordInput = document.getElementById('login-password');
+const loginError = document.getElementById('login-error');
+const loginNotice = document.getElementById('login-notice');
+const btnLoginSubmit = document.getElementById('btn-login-submit');
+const btnLoginToggle = document.getElementById('btn-login-toggle');
+const loginToggleText = document.getElementById('login-toggle-text');
+
+let loginMode = 'signin'; // 'signin' | 'signup'
+function setLoginMode(mode){
+  loginMode = mode;
+  loginError.style.display = 'none';
+  loginNotice.style.display = 'none';
+  if (mode === 'signup'){
+    loginTitle.textContent = 'Créer un compte dispatcher';
+    loginSub.textContent = 'Première connexion : créez votre accès au centre de contrôle.';
+    loginNameGroup.style.display = '';
+    btnLoginSubmit.textContent = 'Créer le compte';
+    loginToggleText.textContent = 'Déjà un compte ?';
+    btnLoginToggle.textContent = 'Se connecter';
+  } else {
+    loginTitle.textContent = 'Connexion dispatcher';
+    loginSub.textContent = 'Accédez au centre de contrôle avec votre e-mail professionnel.';
+    loginNameGroup.style.display = 'none';
+    btnLoginSubmit.textContent = 'Se connecter';
+    loginToggleText.textContent = 'Pas encore de compte ?';
+    btnLoginToggle.textContent = 'Créer un compte dispatcher';
+  }
+}
+btnLoginToggle.addEventListener('click', () => setLoginMode(loginMode === 'signin' ? 'signup' : 'signin'));
+
+function setLoginBusy(busy){
+  btnLoginSubmit.disabled = busy;
+  if (busy) btnLoginSubmit.textContent = 'Veuillez patienter…';
+  else btnLoginSubmit.textContent = loginMode === 'signup' ? 'Créer le compte' : 'Se connecter';
+}
+function showLoginError(msg){ loginNotice.style.display = 'none'; loginError.textContent = msg; loginError.style.display = ''; }
+function showLoginNotice(msg){ loginError.style.display = 'none'; loginNotice.textContent = msg; loginNotice.style.display = ''; }
+
+function initials(name){
+  return (name || '').trim().split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase() || 'WA';
+}
+function applyDispatcherIdentity(name){
+  const av = document.querySelector('#user-chip-btn .avatar');
+  if (av) av.textContent = initials(name);
+  document.querySelectorAll('.who .name, .menu-user-head .n').forEach(el => { el.textContent = name; });
+  document.querySelectorAll('.who .role, .menu-user-head .r').forEach(el => { el.textContent = 'Dispatcher'; });
+}
+
+// Self-provisioning, même schéma que agent-app/js/app.js : la ligne profiles
+// n'existe pas encore à la toute première connexion (RLS: profiles_insert_self
+// autorise l'utilisateur à créer sa propre ligne, id = auth.uid()).
+async function ensureDispatcherProfile(user, fallbackName){
+  const { data: existing } = await WalluSupabase.from('profiles').select('name').eq('id', user.id).maybeSingle();
+  if (existing && existing.name) return existing.name;
+  const name = fallbackName || user.email;
+  await WalluSupabase.from('profiles').upsert(
+    { id: user.id, tenant_id: WALLU_TENANT_ID, role: 'dispatcher', email: user.email, name },
+    { onConflict: 'id' }
+  );
+  return name;
+}
+
+async function enterApp(user, fallbackName){
+  const name = await ensureDispatcherProfile(user, fallbackName);
+  applyDispatcherIdentity(name);
+  screenLogin.style.display = 'none';
+  appRoot.style.display = '';
+  startApp();
+}
+
+btnLoginSubmit.addEventListener('click', async () => {
+  const email = loginEmailInput.value.trim();
+  const password = loginPasswordInput.value;
+  if (!email || !password){ showLoginError('Entrez votre e-mail et votre mot de passe.'); return; }
+  setLoginBusy(true);
+  try {
+    if (loginMode === 'signup'){
+      const name = loginNameInput.value.trim();
+      if (!name){ showLoginError('Entrez votre nom complet.'); setLoginBusy(false); return; }
+      const { data, error } = await WalluSupabase.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session){
+        showLoginNotice('Compte créé — vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.');
+        setLoginMode('signin');
+        setLoginBusy(false);
+        return;
+      }
+      await enterApp(data.user, name);
+    } else {
+      const { data, error } = await WalluSupabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await enterApp(data.user);
+    }
+  } catch (err){
+    showLoginError(err && err.message === 'Invalid login credentials' ? 'E-mail ou mot de passe incorrect.' : ((err && err.message) || 'Une erreur est survenue.'));
+    setLoginBusy(false);
+  }
+});
+
+(async function bootAuth(){
+  if (!window.WalluSupabase){
+    appRoot.style.display = '';
+    screenLogin.style.display = 'none';
+    startApp();
+    return;
+  }
+  const { data: { session } } = await WalluSupabase.auth.getSession();
+  if (session && session.user){
+    await enterApp(session.user);
+  }
+  // sinon : on reste sur l'écran de connexion, déjà affiché par défaut.
+})();

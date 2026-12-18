@@ -56,7 +56,50 @@
 </defs>
 </svg>
 
-<div class="app" id="app">
+<!-- ============ ÉCRAN DE CONNEXION (dispatcher — email/mot de passe) ============ -->
+<!-- Masqué/affiché par js/app.js selon l'état d'authentification Supabase.
+     Si le client Supabase ne peut pas être chargé (shared/wallu-supabase.js
+     inerte), l'application retombe silencieusement sur l'ancien comportement
+     (accès direct, pas de porte d'entrée) — même principe de repli que
+     partout ailleurs dans ce projet. -->
+<div class="screen-login" id="screen-login">
+  <div class="login-card card card-pad">
+    <div class="login-brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#i-shield"/></svg>
+      <div>
+        <div class="brand-word">Wallu</div>
+        <div class="brand-tag">Control Center</div>
+      </div>
+    </div>
+    <h1 class="login-title" id="login-title">Connexion dispatcher</h1>
+    <p class="login-sub" id="login-sub">Accédez au centre de contrôle avec votre e-mail professionnel.</p>
+
+    <div class="field-group" id="login-name-group" style="display:none">
+      <label class="login-label">Nom complet</label>
+      <input type="text" class="input" id="login-name" placeholder="ex: Aïcha Diop" autocomplete="name">
+    </div>
+    <div class="field-group">
+      <label class="login-label">E-mail</label>
+      <input type="email" class="input" id="login-email" placeholder="vous@votre-entreprise.sn" autocomplete="username">
+    </div>
+    <div class="field-group">
+      <label class="login-label">Mot de passe</label>
+      <input type="password" class="input" id="login-password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <div class="login-error" id="login-error" style="display:none"></div>
+    <div class="login-notice" id="login-notice" style="display:none"></div>
+
+    <button class="btn btn-primary login-submit" id="btn-login-submit">Se connecter</button>
+
+    <p class="login-toggle">
+      <span id="login-toggle-text">Pas encore de compte ?</span>
+      <button class="login-toggle-btn" id="btn-login-toggle">Créer un compte dispatcher</button>
+    </p>
+  </div>
+</div>
+
+<div class="app" id="app" style="display:none">
 
 <!-- ============ SIDEBAR ============ -->
 <aside class="sidebar">
@@ -179,6 +222,9 @@
 <!-- real-street live map (see js/app.js's "MAP RENDERING" section) — falls back
      automatically to the stylized schematic map if this can't load -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- vrai backend Supabase (auth dispatcher) — silently inert si le CDN ne charge pas -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../shared/wallu-supabase.js"></script>
 <!-- shared cross-app link (see ../ARCHITECTURE-PROPOSAL.md) — silently inert if missing/blocked -->
 <script src="../shared/wallu-geo.js"></script>
 <script src="../shared/wallu-bus.js"></script>
