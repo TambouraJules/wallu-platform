@@ -42,6 +42,23 @@ const RESIDENT = {
   phone: '+221 78 219 60 44',
   initials: 'FS',
 };
+// Must match control-center/js/app.js's and agent-app/js/app.js's
+// WALLU_TENANT_ID exactly — same loose coupling as the rest of this
+// cross-app link (see ../ARCHITECTURE-PROPOSAL.md).
+const WALLU_TENANT_ID = 'sentinel-securite-sn';
+// Swaps in the identity of whichever registered apartment's phone just
+// logged in — see the AUTH FLOW section below for why this only ever runs
+// for a number found via rpc_find_apartment_by_phone.
+function applyRegisteredResident(entry){
+  RESIDENT.name = entry.resident_name;
+  RESIDENT.phone = entry.phone;
+  RESIDENT.initials = entry.resident_name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  HOME.lat = entry.lat;
+  HOME.lng = entry.lng;
+  HOME.residence = entry.residence_name;
+  HOME.building = entry.building_code;
+  HOME.unit = entry.unit;
+}
 
 const AGENT_NAMES = [
   { name:'Cheikh Tidiane Fall', vehicle:'Moto de patrouille', id:'SEC-007' },
@@ -189,17 +206,69 @@ function showScreen(id){
   document.getElementById(id).classList.add('active');
 }
 
-document.getElementById('btn-send-otp').addEventListener('click', ()=>{
+// Builds the E.164 phone Supabase Auth/Twilio need (+221XXXXXXXXX) from
+// whatever the resident typed — même normalisation que agent-app/js/app.js.
+function toE164Senegal(raw){
+  const digits = String(raw||'').replace(/\D/g,'').replace(/^221/, '');
+  return '+221' + digits;
+}
+function setSendBusy(busy){
+  const btn = document.getElementById('btn-send-otp');
+  btn.disabled = busy;
+  btn.innerHTML = busy ? 'Envoi en cours…' : 'Recevoir le code <svg><use href="#i-arrow"/></svg>';
+}
+
+document.getElementById('btn-send-otp').addEventListener('click', async ()=>{
   const val = document.getElementById('phone-input').value.trim();
   if (val.length < 6){ toast('Numéro invalide', 'Entrez un numéro de téléphone valide', 'crit'); return; }
-  STATE.phone = '+221 ' + val;
-  document.getElementById('otp-phone-display').textContent = STATE.phone;
+
+  if (!window.WalluSupabase){
+    toast('Service indisponible', 'Vérifiez votre connexion internet et réessayez.', 'crit');
+    return;
+  }
+
+  setSendBusy(true);
+  const { data: match, error: lookupError } = await WalluSupabase
+    .rpc('rpc_find_apartment_by_phone', { p_tenant_id: WALLU_TENANT_ID, p_phone: val })
+    .maybeSingle();
+
+  if (lookupError){
+    setSendBusy(false);
+    toast('Erreur de connexion', 'Impossible de contacter le service — réessayez dans un instant.', 'crit');
+    return;
+  }
+  if (!match){
+    setSendBusy(false);
+    toast('Numéro non reconnu', "Ce numéro n'est associé à aucun appartement de Sentinel Sécurité SN.", 'crit');
+    return;
+  }
+  applyRegisteredResident(match);
+  STATE.authApartmentId = match.apartment_id;
+
+  const e164 = toE164Senegal(val);
+  const { error: otpError } = await WalluSupabase.auth.signInWithOtp({ phone: e164 });
+  setSendBusy(false);
+
+  if (otpError){
+    toast('Erreur d\'envoi', "Impossible d'envoyer le code SMS pour l'instant (" + otpError.message + ").", 'crit');
+    return;
+  }
+
+  STATE.phone = match.phone;
+  STATE.authPhoneE164 = e164;
+  document.getElementById('otp-phone-display').textContent = match.phone;
   showScreen('screen-otp');
   setTimeout(()=> document.querySelector('.otp-d').focus(), 300);
   toast('Code envoyé', 'Un code de vérification a été envoyé par SMS');
 });
 document.getElementById('btn-back-phone').addEventListener('click', ()=> showScreen('screen-phone'));
-document.getElementById('btn-resend').addEventListener('click', (e)=>{ e.preventDefault(); toast('Code renvoyé', 'Vérifiez vos SMS'); });
+document.getElementById('btn-resend').addEventListener('click', async (e)=>{
+  e.preventDefault();
+  if (!STATE.authPhoneE164 || !window.WalluSupabase) return;
+  const { error } = await WalluSupabase.auth.signInWithOtp({ phone: STATE.authPhoneE164 });
+  if (error) toast('Erreur', "Le renvoi du code a échoué, réessayez.", 'crit');
+  else toast('Code renvoyé', 'Un nouveau code a été envoyé par SMS');
+});
 
 const otpInputs = Array.from(document.querySelectorAll('.otp-d'));
 otpInputs.forEach((inp, i)=>{
@@ -211,9 +280,44 @@ otpInputs.forEach((inp, i)=>{
     if (e.key === 'Backspace' && !inp.value && otpInputs[i-1]) otpInputs[i-1].focus();
   });
 });
-document.getElementById('btn-verify-otp').addEventListener('click', ()=>{
+document.getElementById('btn-verify-otp').addEventListener('click', async ()=>{
   const code = otpInputs.map(i=>i.value).join('');
-  if (code.length < 4){ toast('Code incomplet', 'Entrez les 4 chiffres reçus par SMS', 'crit'); return; }
+  if (code.length < 6){ toast('Code incomplet', 'Entrez les 6 chiffres reçus par SMS', 'crit'); return; }
+  if (!window.WalluSupabase || !STATE.authPhoneE164){
+    toast('Erreur', 'Session de connexion perdue — revenez en arrière et réessayez.', 'crit');
+    return;
+  }
+
+  const btn = document.getElementById('btn-verify-otp');
+  btn.disabled = true;
+
+  const { data, error } = await WalluSupabase.auth.verifyOtp({
+    phone: STATE.authPhoneE164,
+    token: code,
+    type: 'sms',
+  });
+
+  if (error){
+    btn.disabled = false;
+    toast('Code incorrect', error.message || 'Vérifiez le code reçu par SMS et réessayez.', 'crit');
+    return;
+  }
+
+  // Lie le compte Supabase tout juste authentifié (auth.users) à l'identité
+  // résident déjà trouvée via rpc_find_apartment_by_phone — upsert, car une
+  // reconnexion ultérieure du même résident retombe sur un profil existant.
+  const user = data.user;
+  if (user){
+    await WalluSupabase.from('profiles').upsert({
+      id: user.id,
+      tenant_id: WALLU_TENANT_ID,
+      role: 'resident',
+      phone: RESIDENT.phone,
+      apartment_id: STATE.authApartmentId,
+    }, { onConflict: 'id' });
+  }
+
+  btn.disabled = false;
   STATE.authed = true;
   showScreen('screen-app');
   document.getElementById('hdr-greet').textContent = greeting() + ',';
