@@ -208,8 +208,16 @@ function showScreen(id){
 
 // Builds the E.164 phone Supabase Auth/Twilio need (+221XXXXXXXXX) from
 // whatever the resident typed — même normalisation que agent-app/js/app.js.
+// Échappatoire volontaire pour les tests réels hors Sénégal (l'équipe du
+// projet est basée au Japon, sans numéro sénégalais à disposition pour
+// recevoir un vrai SMS) : si la saisie commence par "+", elle est déjà un
+// numéro international complet — on la garde telle quelle au lieu de forcer
+// +221 devant. rpc_find_apartment_by_phone compare par chiffres uniquement,
+// donc le lookup fonctionne pareil pour ce genre de numéro de test.
 function toE164Senegal(raw){
-  const digits = String(raw||'').replace(/\D/g,'').replace(/^221/, '');
+  const trimmed = String(raw||'').trim();
+  if (trimmed.startsWith('+')) return trimmed.replace(/\s+/g,'');
+  const digits = trimmed.replace(/\D/g,'').replace(/^221/, '');
   return '+221' + digits;
 }
 function setSendBusy(busy){
