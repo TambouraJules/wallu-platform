@@ -3198,7 +3198,12 @@ document.querySelectorAll('#user-menu [data-nav]').forEach(b => b.addEventListen
 document.getElementById('menu-logout').addEventListener('click', async () => {
   closeAllMenus();
   if (window.WalluSupabase){
-    await WalluSupabase.auth.signOut();
+    // scope:'local' nettoie la session locale sans dépendre d'un aller-retour
+    // réseau réussi vers Supabase pour invalider le jeton côté serveur — si
+    // cet appel réseau échoue ou traîne, on recharge quand même la page
+    // plutôt que de laisser le bouton sembler ne rien faire.
+    try { await WalluSupabase.auth.signOut({ scope: 'local' }); }
+    catch(e){ console.warn('[Wallu] signOut a échoué, on recharge quand même', e); }
     location.reload();
   } else {
     toast('good','Session locale','Déconnexion désactivée dans cette démo.');
